@@ -1,0 +1,72 @@
+// =========================================================
+//  상담 문의 폼 - 클라이언트 측 제출 로직
+// =========================================================
+const form       = document.getElementById("contactForm");
+const submitBtn  = document.getElementById("submitBtn");
+const spinner    = submitBtn.querySelector(".spinner");
+const btnLabel   = submitBtn.querySelector(".btn-label");
+const resultBox  = document.getElementById("result");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  resultBox.hidden = true;
+  resultBox.className = "result";
+
+  // 동의 체크
+  if (!document.getElementById("agree").checked) {
+    showResult("개인정보 수집·이용에 동의해 주세요.", false);
+    return;
+  }
+
+  // 기본 HTML5 유효성
+  if (!form.checkValidity()) {
+    form.reportValidity();
+    return;
+  }
+
+  // 데이터 수집
+  const payload = {
+    solution    : document.getElementById("solution").value,
+    name        : document.getElementById("name").value.trim(),
+    affiliation : document.getElementById("affiliation").value.trim(),
+    phone       : document.getElementById("phone").value.trim(),
+    email       : document.getElementById("email").value.trim(),
+    message     : document.getElementById("message").value.trim(),
+  };
+
+  // UI: 로딩 시작
+  toggleLoading(true);
+
+  try {
+    const res = await fetch("/api/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+
+    if (res.ok && data.ok) {
+      showResult(data.message || "정상적으로 발송되었습니다.", true);
+      form.reset();
+    } else {
+      showResult(data.message || "발송에 실패했습니다.", false);
+    }
+  } catch (err) {
+    showResult("네트워크 오류로 발송에 실패했습니다: " + err.message, false);
+  } finally {
+    toggleLoading(false);
+  }
+});
+
+function toggleLoading(loading) {
+  submitBtn.disabled = loading;
+  spinner.hidden     = !loading;
+  btnLabel.textContent = loading ? "발송 중..." : "보내기";
+}
+
+function showResult(msg, ok) {
+  resultBox.textContent = msg;
+  resultBox.classList.add(ok ? "ok" : "fail");
+  resultBox.hidden = false;
+  resultBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
